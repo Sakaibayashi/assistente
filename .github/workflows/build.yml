@@ -1,0 +1,50 @@
+name: Gerar APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descompactar o projeto
+        run: |
+          for z in *.zip; do unzip -q -o "$z" -d projeto; done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Aceitar licenças do Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Compilar
+        working-directory: projeto/assistente-android
+        run: gradle assembleDebug --no-daemon
+
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: assistente-apk
+          path: projeto/assistente-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publicar o APK em Releases
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: Assistente (APK)
+          files: projeto/assistente-android/app/build/outputs/apk/debug/app-debug.apk
